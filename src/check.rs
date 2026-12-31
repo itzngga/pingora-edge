@@ -899,22 +899,24 @@ fn semantic(cfg: &ProxyConfig, table: &toml::Table, ids: &[String], out: &mut Ve
             );
         }
     }
-    for raw in &sec.trusted_ips {
-        let s = raw.trim();
-        let ok = s.is_empty()
-            || if s.contains('/') {
-                s.parse::<ipnet::Ipv4Net>().is_ok() || s.parse::<ipnet::Ipv6Net>().is_ok()
-            } else {
-                s.parse::<std::net::IpAddr>().is_ok()
-            };
-        if !ok {
-            out.push(
-                w(
-                    "W402",
-                    format!("ignoring invalid trusted_ips entry {:?}", raw),
-                )
-                .at("security", Some("trusted_ips")),
-            );
+    for (key, entries) in [
+        ("trusted_ips", &sec.trusted_ips),
+        ("proxy_protocol_from", &sec.proxy_protocol_from),
+    ] {
+        for raw in entries {
+            let s = raw.trim();
+            let ok = s.is_empty()
+                || if s.contains('/') {
+                    s.parse::<ipnet::Ipv4Net>().is_ok() || s.parse::<ipnet::Ipv6Net>().is_ok()
+                } else {
+                    s.parse::<std::net::IpAddr>().is_ok()
+                };
+            if !ok {
+                out.push(
+                    w("W402", format!("ignoring invalid {} entry {:?}", key, raw))
+                        .at("security", Some(key)),
+                );
+            }
         }
     }
 
@@ -1640,6 +1642,7 @@ const HOT_SECURITY: &[&str] = &[
     "fingerprint_rps",
     "fingerprint_burst",
     "trusted_ips",
+    "proxy_protocol_from",
     "trust_cloudflare",
     "max_inflight_per_ip",
     "global_connection_limit",

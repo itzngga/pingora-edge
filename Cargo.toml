@@ -1,6 +1,6 @@
 [package]
 name    = "pingora-edge"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 description = "A TLS-terminating edge proxy built on Pingora and BoringSSL"
 license = "MIT"

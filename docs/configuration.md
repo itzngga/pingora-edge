@@ -69,6 +69,7 @@ Access and request checks:
 | Key | Default | |
 |---|---|---|
 | `trusted_ips` | `[]` | never tracked for abuse. Loopback is always trusted |
+| `proxy_protocol_from` | `[]` | proxies that hand over connections still encrypted, with a PROXY protocol v1 line in front. That line is then required, and its address counts as the peer. IPs and CIDRs, only proxies you run |
 | `trust_cloudflare` | auto | don't strike Cloudflare peers. Auto = on with `trust_upstream_real_ip` or any `cloudflare_only` |
 | `cloudflare_only` | `false` | for every route |
 | `maintenance_mode` | `false` | |

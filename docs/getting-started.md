@@ -7,7 +7,7 @@ Linux binaries (x86_64 and arm64, glibc 2.34+) are on the
 `proxy.example.toml` and the systemd unit.
 
 ```bash
-VER=v0.6.0 ARCH=x86_64  # or aarch64
+VER=v0.7.0 ARCH=x86_64  # or aarch64
 NAME=pingora-edge-$VER-$ARCH-unknown-linux-gnu
 curl -LO https://github.com/itzngga/pingora-edge/releases/download/$VER/$NAME.tar.gz
 curl -LO https://github.com/itzngga/pingora-edge/releases/download/$VER/$NAME.tar.gz.sha256

@@ -46,6 +46,7 @@ mod limiter;
 mod metrics;
 mod on_demand;
 mod proxy;
+mod proxy_protocol;
 mod reload;
 mod route_ids;
 mod shield;
@@ -600,6 +601,9 @@ pub(crate) fn apply_setters(
     let trust_cf = config::effective_trust_cf(cfg);
     if old.is_none_or(|o| config::effective_trust_cf(o) != trust_cf) {
         tls_router::set_trust_cf(trust_cf);
+    }
+    if changed!(proxy_protocol_from) {
+        proxy_protocol::configure(s.proxy_protocol_nets());
     }
     if changed!(tls_fp_rate, tls_fp_enforce) {
         tls_router::configure_tls_fp(s.tls_fp_rate, s.tls_fp_enforce);

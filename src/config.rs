@@ -18,6 +18,29 @@ pub struct TrustedNets {
 }
 
 impl TrustedNets {
+    /// Bare IPs and CIDR ranges. An entry that is neither is logged and skipped.
+    fn from_entries(key: &str, entries: &[String]) -> Self {
+        let mut nets = Self::default();
+        for raw in entries {
+            let s = raw.trim();
+            if s.is_empty() {
+                continue;
+            }
+            if let Ok(ip) = s.parse::<IpAddr>() {
+                nets.exact.insert(ip);
+            } else if let Ok(net) = s.parse::<Ipv4Net>() {
+                nets.v4.add(net);
+            } else if let Ok(net) = s.parse::<Ipv6Net>() {
+                nets.v6.add(net);
+            } else {
+                tracing::warn!("[security] {}: ignoring invalid entry {:?}", key, raw);
+            }
+        }
+        nets.v4.simplify();
+        nets.v6.simplify();
+        nets
+    }
+
     pub fn contains(&self, ip: &IpAddr) -> bool {
         if self.exact.contains(ip) {
             return true;
@@ -813,6 +836,14 @@ pub struct SecurityConfig {
     #[serde(default)]
     pub trusted_ips: Vec<String>,
 
+    /// Proxies on the same machine or network that hand over connections still
+    /// encrypted, each starting with a PROXY protocol line, version 1. The edge
+    /// takes the address in that line as the peer. IPs and CIDRs; from these
+    /// addresses the line is required. List only proxies you run: whoever is in
+    /// here can claim any address.
+    #[serde(default)]
+    pub proxy_protocol_from: Vec<String>,
+
     /// Header that carries the visitor address to the upstream, and between
     /// chained edges. Always set on proxied requests (and any inbound copy is
     /// stripped first).
@@ -863,37 +894,15 @@ impl SecurityConfig {
     /// the HTTP abuse/CF gates and the TLS pre-filter so an internal subnet can be
     /// allowed in one line.
     pub fn trusted_nets(&self) -> TrustedNets {
-        let mut nets = TrustedNets::default();
-        nets.exact.insert("127.0.0.1".parse().unwrap());
-        nets.exact.insert("::1".parse().unwrap());
-        for raw in &self.trusted_ips {
-            let s = raw.trim();
-            if s.is_empty() {
-                continue;
-            }
-            if s.contains('/') {
-                if let Ok(net) = s.parse::<Ipv4Net>() {
-                    nets.v4.add(net);
-                } else if let Ok(net) = s.parse::<Ipv6Net>() {
-                    nets.v6.add(net);
-                } else {
-                    tracing::warn!(
-                        "SecurityConfig.trusted_ips: ignoring invalid CIDR {:?}",
-                        raw
-                    );
-                }
-            } else if let Ok(ip) = s.parse::<IpAddr>() {
-                nets.exact.insert(ip);
-            } else {
-                tracing::warn!(
-                    "SecurityConfig.trusted_ips: ignoring invalid entry {:?}",
-                    raw
-                );
-            }
-        }
-        nets.v4.simplify();
-        nets.v6.simplify();
+        let mut nets = TrustedNets::from_entries("trusted_ips", &self.trusted_ips);
+        nets.exact.insert(IpAddr::from([127, 0, 0, 1]));
+        nets.exact.insert(IpAddr::V6(std::net::Ipv6Addr::LOCALHOST));
         nets
+    }
+
+    /// The proxies whose connections start with a PROXY protocol line.
+    pub fn proxy_protocol_nets(&self) -> TrustedNets {
+        TrustedNets::from_entries("proxy_protocol_from", &self.proxy_protocol_from)
     }
 }
 

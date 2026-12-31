@@ -395,7 +395,7 @@ pub async fn run(pingora_addr: String, trusted_ips: TrustedNets) {
     );
 
     loop {
-        let (client, peer) = match listener.accept().await {
+        let (mut client, peer) = match listener.accept().await {
             Ok(pair) => pair,
             Err(e) => {
                 // NEVER `continue` straight into the next accept(). Under fd
@@ -421,7 +421,6 @@ pub async fn run(pingora_addr: String, trusted_ips: TrustedNets) {
 
         let pingora_addr = pingora_addr.clone();
         let tracker = tracker.clone();
-        let peer_ip = peer.ip();
 
         // Registered with the watchdog so a leaked connection can be reclaimed
         // in-process instead of needing a container restart.
@@ -434,6 +433,21 @@ pub async fn run(pingora_addr: String, trusted_ips: TrustedNets) {
             // Reap this client if it disappears without closing — see the
             // connection-hygiene notes above.
             arm_keepalive(&client, "client");
+
+            // A proxy in front names the real peer first. Everything below is about
+            // that peer, and the proxy itself is never struck or blocked.
+            let peer = if crate::proxy_protocol::expected_from(&peer.ip()) {
+                match crate::proxy_protocol::read(&mut client).await {
+                    Some(real) => real,
+                    None => {
+                        debug!("Dropped {}: no PROXY protocol line", peer);
+                        return;
+                    }
+                }
+            } else {
+                peer
+            };
+            let peer_ip = peer.ip();
 
             // Fast-path block: if this source IP is in penalty, drop instantly.
             // Costs one cache lookup; saves all downstream work.
